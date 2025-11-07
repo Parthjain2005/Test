@@ -1,0 +1,139 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String    @id @default(cuid())
+  email             String    @unique
+  password          String
+  role              Role      @default(USER)
+  isVerified        Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  groups            Group[]   @relation("Owner")
+  memberships       Membership[]
+  ratingsGiven      Rating[]  @relation("Rater")
+  ratingsReceived   Rating[]  @relation("Ratee")
+  disputesInitiated Dispute[] @relation("Initiator")
+  disputesAgainst   Dispute[] @relation("Against")
+  notifications     Notification[]
+}
+
+model Group {
+  id                String    @id @default(cuid())
+  name              String
+  description       String
+  owner             User      @relation("Owner", fields: [ownerId], references: [id])
+  ownerId           String
+  slots             Int
+  slotsFilled       Int
+  pricePerSlot      Float
+  proofOfOwnership  String
+  status            GroupStatus @default(PENDING)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  members           Membership[]
+  ratings           Rating[]
+  disputes          Dispute[]
+}
+
+model Membership {
+  id        String    @id @default(cuid())
+  user      User      @relation(fields: [userId], references: [id])
+  userId    String
+  group     Group     @relation(fields: [groupId], references: [id])
+  groupId   String
+  status    MembershipStatus @default(PENDING)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  payment   Payment?
+}
+
+model Payment {
+  id                String    @id @default(cuid())
+  membership        Membership @relation(fields: [membershipId], references: [id])
+  membershipId      String    @unique
+  razorpayOrderId   String
+  razorpayPaymentId String
+  razorpaySignature String
+  amount            Float
+  status            PaymentStatus @default(PENDING)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+model Rating {
+  id        String   @id @default(cuid())
+  rating    Int
+  comment   String?
+  rater     User     @relation("Rater", fields: [raterId], references: [id])
+  raterId   String
+  ratee     User     @relation("Ratee", fields: [rateeId], references: [id])
+  rateeId   String
+  group     Group    @relation(fields: [groupId], references: [id])
+  groupId   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Dispute {
+  id          String    @id @default(cuid())
+  initiator   User      @relation("Initiator", fields: [initiatorId], references: [id])
+  initiatorId String
+  against     User      @relation("Against", fields: [againstId], references: [id])
+  againstId   String
+  group       Group     @relation(fields: [groupId], references: [id])
+  groupId     String
+  reason      String
+  status      DisputeStatus @default(OPEN)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum Role {
+  USER
+  OWNER
+  ADMIN
+}
+
+enum GroupStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum MembershipStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+enum DisputeStatus {
+  OPEN
+  RESOLVED
+  CLOSED
+}
